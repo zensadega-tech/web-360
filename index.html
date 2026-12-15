@@ -399,6 +399,7 @@
 
       const baseUrl = window.location.origin + window.location.pathname;
       const shareUrl = `${baseUrl}?tour=${encodeURIComponent(tourId)}`;
+      window.history.replaceState({}, '', shareUrl);
       document.getElementById('share-link-input').value = shareUrl;
       document.getElementById('share-box').classList.remove('hidden');
       document.getElementById('btn-share-link').classList.remove('hidden');
@@ -424,6 +425,7 @@
 
       if (scenes.length > 0) {
         activeSceneId = scenes[0].id;
+        renderScenesUI();
         renderPanorama(scenes[0]);
       }
     }
@@ -431,6 +433,7 @@
     function copyShareLink() {
       const baseUrl = window.location.origin + window.location.pathname;
       const link = document.getElementById('share-link-input').value || `${baseUrl}?tour=${encodeURIComponent(tourId)}`;
+      window.history.replaceState({}, '', link);
       navigator.clipboard?.writeText(link);
       alert('Link berhasil disalin:\n' + link);
     }
