@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>360° Virtual Tour Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #0f172a; color: #f8fafc; overflow: hidden; }
+    #panorama { width: 100%; height: 100%; }
+    .custom-hotspot {
+      padding: 6px 12px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      cursor: pointer;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .custom-hotspot:hover { transform: translate(-50%, -50%) scale(1.08); background: #0284c7; }
+    .custom-hotspot.info-pin { border-color: #f59e0b; }
+    .custom-hotspot.info-pin:hover { background: #d97706; }
+  </style>
+</head>
+<body>
+  <!-- Area 360 Viewer -->
+  <div id="panorama"></div>
+
+  <!-- Bilah Atas -->
+  <div class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2 bg-slate-900/90 backdrop-blur border border-slate-700/80 px-3.5 py-2 rounded-xl shadow-lg">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+      <span id="tour-title-display" class="font-semibold text-sm">360° Virtual Tour</span>
+    </div>
+
+    <div id="top-actions" class="pointer-events-auto flex items-center gap-2">
+      <button id="btn-toggle-editor" onclick="toggleEditorPanel()" class="hidden bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg transition">
+        Panel Editor
+      </button>
+      <button id="btn-share-link" onclick="copyShareLink()" class="hidden bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl shadow-lg transition">
+        Salin Link Share
+      </button>
+    </div>
+  </div>
+
+  <!-- Panel Editor (Tampil saat mode Editor aktif) -->
+  <aside id="editor-panel" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:bottom-auto sm:top-16 z-20 sm:w-96 max-h-[78vh] overflow-y-auto bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl p-4 shadow-2xl space-y-4">
+    <div>
+      <label class="block text-xs text-slate-400 mb-1">Judul Virtual Tour</label>
+      <input id="tour-title-input" type="text" value="Tur 360° Saya" oninput="updateTourTitle(this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
+    </div>
+
+    <!-- Upload Foto 360 -->
+    <div class="bg-slate-800/70 border border-slate-700/80 rounded-xl p-3 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-sky-300">1. Upload Foto 360° (Equirectangular)</span>
+        <span id="upload-status" class="text-[11px] text-slate-400"></span>
+      </div>
+      <input id="foto-input" type="file" accept="image/*" onchange="handleUploadPhoto(event)" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-500 file:text-slate-950 hover:file:bg-sky-400 cursor-pointer" />
+      <p class="text-[11px] text-slate-400">Gunakan foto panorama 360° (rasio lebar 2:1) agar hasil putarannya tidak melengkung aneh.</p>
+    </div>
+
+    <!-- Daftar Ruangan / Scene -->
+    <div class="space-y-1.5">
+      <div class="text-xs font-semibold text-slate-300">2. Daftar Ruangan / Foto (<span id="scene-count">0</span>)</div>
+      <div id="scene-list" class="flex flex-wrap gap-1.5"></div>
+    </div>
+
+    <!-- Tambah Hotspot -->
+    <div id="hotspot-section" class="hidden bg-slate-800/70 border border-slate-700/80 rounded-xl p-3 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-amber-300">3. Tambah Hotspot</span>
+        <button id="btn-pick-mode" onclick="togglePickMode()" class="text-[11px] px-2.5 py-1 rounded-md bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30">
+          Klik di Foto untuk Pilih Titik
+        </button>
+      </div>
+      <div class="text-[11px] text-slate-400">
+        Koordinat terpilih: <span id="picked-coords" class="text-slate-200 font-mono">Belum dipilih</span>
+      </div>
+
+      <select id="hotspot-type" onchange="toggleHotspotFields()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+        <option value="scene">Pindah ke Ruangan Lain</option>
+        <option value="info">Kotak Info / Catatan</option>
+      </select>
+
+      <input id="hotspot-label" type="text" placeholder="Label tombol (contoh: Ke Ruang Tamu / Info View)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+
+      <div id="field-target-scene">
+        <label class="block text-[11px] text-slate-400 mb-1">Ruangan Tujuan</label>
+        <select id="hotspot-target" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"></select>
+      </div>
+
+      <div id="field-info-text" class="hidden">
+        <label class="block text-[11px] text-slate-400 mb-1">Isi Informasi</label>
+        <textarea id="hotspot-info" rows="2" placeholder="Tulis deskripsi singkat titik ini..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"></textarea>
+      </div>
+
+      <button onclick="addHotspot()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs py-2 rounded-lg transition">
+        + Pasang Hotspot
+      </button>
+    </div>
+
+    <!-- Simpan & Buat Link -->
+    <div class="pt-1 space-y-2">
+      <button id="btn-save-tour" onclick="saveTourToSupabase()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs py-2.5 rounded-xl shadow transition">
+        Simpan Tur & Buat Link
+      </button>
+      <div id="share-box" class="hidden bg-slate-950 border border-emerald-500/40 rounded-xl p-2.5 space-y-1.5">
+        <div class="text-[11px] text-emerald-400 font-semibold">Link Siap Dibagikan:</div>
+        <input id="share-link-input" type="text" readonly onclick="this.select()" class="w-full bg-slate-900 text-xs text-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-800" />
+      </div>
+    </div>
+  </aside>
+
+  <!-- Modal Info Hotspot -->
+  <div id="info-modal" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeInfoModal()">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 id="info-modal-title" class="font-bold text-base text-amber-300"></h3>
+        <button onclick="closeInfoModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <p id="info-modal-body" class="text-sm text-slate-200 leading-relaxed whitespace-pre-line"></p>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. ISI KUNCI SUPABASE ANDA DI SINI
+    // ==========================================
+    const SUPABASE_URL = 'https://jjyftdonvskfklkfemsm.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_YXelNfCbBjUV33NxKP2n7Q_3lxHtuk2';
+    const BUCKET_NAME  = 'Panorama';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // State aplikasi
+    let tourId = null;
+    let tourTitle = 'Tur 360° Saya';
+    let scenes = []; // { id, name, imageUrl, hotspots: [{ id, type, label, yaw, pitch, targetSceneId, infoText }] }
+    let activeSceneId = null;
+    let viewer = null;
+    let isViewerMode = false;
+    let pickModeActive = false;
+    let pickedCoords = null;
+
+    // Deteksi apakah membuka link share (?tour=ID) atau mode Editor
+    window.addEventListener('DOMContentLoaded', async () => {
+      const params = new URLSearchParams(window.location.search);
+      const sharedId = params.get('tour');
+
+      if (sharedId) {
+        isViewerMode = true;
+        document.getElementById('editor-panel').classList.add('hidden');
+        document.getElementById('btn-share-link').classList.remove('hidden');
+        await loadTourFromSupabase(sharedId);
+      } else {
+        tourId = 'tour_' + Math.random().toString(36).substring(2, 9);
+        document.getElementById('btn-toggle-editor').classList.remove('hidden');
+        renderScenesUI();
+      }
+    });
+
+    function toggleEditorPanel() {
+      document.getElementById('editor-panel').classList.toggle('hidden');
+    }
+
+    function updateTourTitle(val) {
+      tourTitle = val.trim() || 'Tur 360° Saya';
+      document.getElementById('tour-title-display').textContent = tourTitle;
+    }
+
+    async function handleUploadPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (SUPABASE_URL.includes('GANTI_DENGAN_') || SUPABASE_KEY.includes('GANTI_DENGAN_')) {
+        alert('Isi dulu SUPABASE_URL dan SUPABASE_KEY di dalam file index.html ya!');
+        return;
+      }
+
+      const statusEl = document.getElementById('upload-status');
+      statusEl.textContent = 'Mengunggah...';
+
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const filePath = `${tourId}/${Date.now()}_${cleanName}`;
+
+      const { error } = await db.storage.from(BUCKET_NAME).upload(filePath, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
+
+      if (error) {
+        statusEl.textContent = 'Gagal upload';
+        alert('Gagal mengunggah foto ke Supabase Storage: ' + error.message + '\nPastikan bucket "panoramas" sudah dibuat dan Public, serta Policy sudah diizinkan.');
+        return;
+      }
+
+      const { data: pubData } = db.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+      const sceneIndex = scenes.length + 1;
+      const newScene = {
+        id: 'scene_' + Date.now(),
+        name: `Ruangan ${sceneIndex}`,
+        imageUrl: pubData.publicUrl,
+        hotspots: []
+      };
+
+      scenes.push(newScene);
+      activeSceneId = newScene.id;
+      statusEl.textContent = 'Berhasil!';
+      event.target.value = '';
+
+      renderScenesUI();
+      renderPanorama(newScene);
+    }
+
+    function renderScenesUI() {
+      document.getElementById('scene-count').textContent = scenes.length;
+      const listEl = document.getElementById('scene-list');
+      const targetSelect = document.getElementById('hotspot-target');
+      listEl.innerHTML = '';
+      targetSelect.innerHTML = '';
+
+      if (scenes.length === 0) {
+        listEl.innerHTML = '<span class="text-xs text-slate-500">Belum ada foto 360° yang diunggah.</span>';
+        document.getElementById('hotspot-section').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('hotspot-section').classList.remove('hidden');
+
+      scenes.forEach((sc, idx) => {
+        const isActive = sc.id === activeSceneId;
+        const btn = document.createElement('button');
+        btn.textContent = `${idx + 1}. ${sc.name}`;
+        btn.className = `text-xs px-3 py-1.5 rounded-lg border transition ${
+          isActive
+            ? 'bg-sky-500 text-slate-950 border-sky-400 font-semibold'
+            : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+        }`;
+        btn.onclick = () => {
+          activeSceneId = sc.id;
+          renderScenesUI();
+          renderPanorama(sc);
+        };
+        listEl.appendChild(btn);
+
+        if (sc.id !== activeSceneId) {
+          const opt = document.createElement('option');
+          opt.value = sc.id;
+          opt.textContent = `${idx + 1}. ${sc.name}`;
+          targetSelect.appendChild(opt);
+        }
+      });
+
+      if (targetSelect.options.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Upload minimal 2 foto untuk pindah ruangan';
+        targetSelect.appendChild(opt);
+      }
+    }
+
+    function renderPanorama(scene) {
+      if (viewer) {
+        viewer.destroy();
+        viewer = null;
+      }
+
+      const pannellumHotspots = (scene.hotspots || []).map(hs => ({
+        pitch: hs.pitch,
+        yaw: hs.yaw,
+        cssClass: `custom-hotspot ${hs.type === 'info' ? 'info-pin' : ''}`,
+        createTooltipFunc: (hotSpotDiv) => {
+          hotSpotDiv.textContent = hs.type === 'scene' ? `➔ ${hs.label}` : `ⓘ ${hs.label}`;
+        },
+        clickHandlerFunc: () => {
+          if (hs.type === 'scene') {
+            const nextScene = scenes.find(s => s.id === hs.targetSceneId);
+            if (nextScene) {
+              activeSceneId = nextScene.id;
+              renderScenesUI();
+              renderPanorama(nextScene);
+            } else {
+              alert('Ruangan tujuan belum dipilih atau sudah dihapus.');
+            }
+          } else {
+            openInfoModal(hs.label, hs.infoText || 'Tidak ada catatan tambahan.');
+          }
+        }
+      }));
+
+      viewer = pannellum.viewer('panorama', {
+        type: 'equirectangular',
+        panorama: scene.imageUrl,
+        autoLoad: true,
+        showControls: true,
+        hotSpots: pannellumHotspots
+      });
+
+      // Klik di panorama untuk memilih koordinat hotspot
+      viewer.on('mousedown', (evt) => {
+        if (!pickModeActive || isViewerMode) return;
+        const coords = viewer.mouseEventToCoords(evt);
+        if (coords) {
+          pickedCoords = { pitch: coords[0], yaw: coords[1] };
+          document.getElementById('picked-coords').textContent =
+            `yaw: ${pickedCoords.yaw.toFixed(1)}°, pitch: ${pickedCoords.pitch.toFixed(1)}°`;
+          pickModeActive = false;
+          document.getElementById('btn-pick-mode').textContent = 'Klik di Foto untuk Pilih Titik';
+        }
+      });
+    }
+
+    function togglePickMode() {
+      pickModeActive = !pickModeActive;
+      const btn = document.getElementById('btn-pick-mode');
+      btn.textContent = pickModeActive ? 'Klik titik pada foto sekarang...' : 'Klik di Foto untuk Pilih Titik';
+    }
+
+    function toggleHotspotFields() {
+      const type = document.getElementById('hotspot-type').value;
+      document.getElementById('field-target-scene').classList.toggle('hidden', type !== 'scene');
+      document.getElementById('field-info-text').classList.toggle('hidden', type !== 'info');
+    }
+
+    function addHotspot() {
+      const currentScene = scenes.find(s => s.id === activeSceneId);
+      if (!currentScene) return;
+
+      if (!pickedCoords) {
+        alert('Klik "Klik di Foto untuk Pilih Titik" lalu klik posisi yang diinginkan pada foto 360° terlebih dahulu.');
+        return;
+      }
+
+      const type = document.getElementById('hotspot-type').value;
+      const label = document.getElementById('hotspot-label').value.trim();
+      const targetSceneId = document.getElementById('hotspot-target').value;
+      const infoText = document.getElementById('hotspot-info').value.trim();
+
+      if (!label) {
+        alert('Isi label tombol hotspot terlebih dahulu.');
+        return;
+      }
+
+      if (type === 'scene' && !targetSceneId) {
+        alert('Pilih ruangan tujuan terlebih dahulu.');
+        return;
+      }
+
+      currentScene.hotspots.push({
+        id: 'hs_' + Date.now(),
+        type,
+        label,
+        yaw: pickedCoords.yaw,
+        pitch: pickedCoords.pitch,
+        targetSceneId,
+        infoText
+      });
+
+      document.getElementById('hotspot-label').value = '';
+      document.getElementById('hotspot-info').value = '';
+      pickedCoords = null;
+      document.getElementById('picked-coords').textContent = 'Belum dipilih';
+
+      renderPanorama(currentScene);
+    }
+
+    async function saveTourToSupabase() {
+      if (scenes.length === 0) {
+        alert('Upload minimal 1 foto 360° sebelum menyimpan tur.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-save-tour');
+      btn.textContent = 'Menyimpan...';
+      btn.disabled = true;
+
+      const { error } = await db.from('tours').upsert({
+        id: tourId,
+        title: tourTitle,
+        scenes: scenes
+      });
+
+      btn.textContent = 'Simpan Tur & Buat Link';
+      btn.disabled = false;
+
+      if (error) {
+        alert('Gagal menyimpan ke database: ' + error.message);
+        return;
+      }
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const shareUrl = `${baseUrl}?tour=${encodeURIComponent(tourId)}`;
+      document.getElementById('share-link-input').value = shareUrl;
+      document.getElementById('share-box').classList.remove('hidden');
+      document.getElementById('btn-share-link').classList.remove('hidden');
+    }
+
+    async function loadTourFromSupabase(id) {
+      const { data, error } = await db
+        .from('tours')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (error || !data) {
+        document.getElementById('tour-title-display').textContent = 'Tur tidak ditemukan';
+        alert('Link virtual tour tidak ditemukan atau sudah dihapus.');
+        return;
+      }
+
+      tourId = data.id;
+      tourTitle = data.title || '360° Virtual Tour';
+      scenes = data.scenes || [];
+      document.getElementById('tour-title-display').textContent = tourTitle;
+
+      if (scenes.length > 0) {
+        activeSceneId = scenes[0].id;
+        renderPanorama(scenes[0]);
+      }
+    }
+
+    function copyShareLink() {
+      const baseUrl = window.location.origin + window.location.pathname;
+      const link = document.getElementById('share-link-input').value || `${baseUrl}?tour=${encodeURIComponent(tourId)}`;
+      navigator.clipboard?.writeText(link);
+      alert('Link berhasil disalin:\n' + link);
+    }
+
+    function openInfoModal(title, body) {
+      document.getElementById('info-modal-title').textContent = title;
+      document.getElementById('info-modal-body').textContent = body;
+      document.getElementById('info-modal').classList.remove('hidden');
+    }
+
+    function closeInfoModal() {
+      document.getElementById('info-modal').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
