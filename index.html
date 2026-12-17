@@ -361,7 +361,9 @@
       const label = document.getElementById('hotspot-label').value.trim();
       const targetSceneId = document.getElementById('hotspot-target').value;
       const infoText = document.getElementById('hotspot-info').value.trim();
-
+      const targetYaw = Number(document.getElementById('hotspot-target-yaw')?.value || 0);
+      const targetPitch = Number(document.getElementById('hotspot-target-pitch')?.value || 0);
+      
       if (!label) {
         alert('Isi label tombol hotspot terlebih dahulu.');
         return;
@@ -379,7 +381,9 @@
         yaw: pickedCoords.yaw,
         pitch: pickedCoords.pitch,
         targetSceneId,
-        infoText
+        infoText,
+        targetYaw,
+        targetPitch
       });
 
       document.getElementById('hotspot-label').value = '';
