@@ -48,11 +48,14 @@
       <button id="btn-share-link" onclick="copyShareLink()" class="hidden bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl shadow-lg transition">
         Salin Link Share
       </button>
+      <button id="btn-studio-auth" onclick="openStudioLoginModal()" class="bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg transition">
+        Login Studio
+      </button>
     </div>
   </div>
 
-  <!-- Panel Editor (Tampil saat mode Editor aktif) -->
-  <aside id="editor-panel" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:bottom-auto sm:top-16 z-20 sm:w-96 max-h-[78vh] overflow-y-auto bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl p-4 shadow-2xl space-y-4">
+  <!-- Panel Editor (Tampil saat mode Editor aktif & sudah login) -->
+  <aside id="editor-panel" class="hidden fixed bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:bottom-auto sm:top-16 z-20 sm:w-96 max-h-[78vh] overflow-y-auto bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl p-4 shadow-2xl space-y-4">
     <div>
       <label class="block text-xs text-slate-400 mb-1">Judul Virtual Tour</label>
       <input id="tour-title-input" type="text" value="Tur 360° Saya" oninput="updateTourTitle(this.value)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
@@ -97,14 +100,14 @@
         <label class="block text-[11px] text-slate-400 mb-1">Ruangan Tujuan</label>
         <select id="hotspot-target" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs"></select>
         <div class="mt-2 space-y-2">
-    <div class="flex gap-2">
-      <input id="hotspot-target-yaw" type="number" step="1" placeholder="Arah Yaw (derajat)" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs" />
-      <input id="hotspot-target-pitch" type="number" step="1" placeholder="Sudut Pitch (derajat)" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs" />
-    </div>
-    <button type="button" onclick="captureCurrentViewForHotspot()" class="w-full py-1.5 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
-      Gunakan Arah Kamera Saat Ini
-    </button>
-  </div>
+          <div class="flex gap-2">
+            <input id="hotspot-target-yaw" type="number" step="1" placeholder="Arah Yaw (derajat)" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs" />
+            <input id="hotspot-target-pitch" type="number" step="1" placeholder="Sudut Pitch (derajat)" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white text-xs" />
+          </div>
+          <button type="button" onclick="captureCurrentViewForHotspot()" class="w-full py-1.5 rounded bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+            Gunakan Arah Kamera Saat Ini
+          </button>
+        </div>
       </div>
 
       <div id="field-info-text" class="hidden">
@@ -118,13 +121,14 @@
     </div>
 
     <div id="scene-nav-buttons" class="flex items-center gap-2 pt-1">
-  <button type="button" onclick="goToAdjacentScene(-1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-700">
-    ← Foto Sebelumnya
-  </button>
-  <button type="button" onclick="goToAdjacentScene(1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-700">
-    Foto Berikutnya →
-  </button>
-</div>
+      <button type="button" onclick="goToAdjacentScene(-1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-700">
+        ← Foto Sebelumnya
+      </button>
+      <button type="button" onclick="goToAdjacentScene(1)" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs border border-slate-700">
+        Foto Berikutnya →
+      </button>
+    </div>
+
     <!-- Simpan & Buat Link -->
     <div class="pt-1 space-y-2">
       <button id="btn-save-tour" onclick="saveTourToSupabase()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs py-2.5 rounded-xl shadow transition">
@@ -136,6 +140,37 @@
       </div>
     </div>
   </aside>
+
+  <!-- Modal Login Khusus Pemilik Studio -->
+  <div id="studio-login-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs items-center justify-center p-4" onclick="closeStudioLoginModal()">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base text-sky-300">Login Studio</h3>
+        <button type="button" onclick="closeStudioLoginModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <form id="studio-login-form" onsubmit="handleStudioLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Email</label>
+          <input id="studio-login-email" type="email" required autocomplete="email" placeholder="email-anda@contoh.com"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Password</label>
+          <input id="studio-login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <p id="studio-login-error" class="hidden text-xs text-rose-400"></p>
+
+        <button id="studio-login-submit" type="submit"
+          class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl transition">
+          Masuk ke Studio
+        </button>
+      </form>
+    </div>
+  </div>
 
   <!-- Modal Info Hotspot -->
   <div id="info-modal" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeInfoModal()">
@@ -161,31 +196,137 @@
     // State aplikasi
     let tourId = null;
     let tourTitle = 'Tur 360° Saya';
-    let scenes = []; // { id, name, imageUrl, hotspots: [{ id, type, label, yaw, pitch, targetSceneId, infoText }] }
+    let scenes = []; // { id, name, imageUrl, hotspots: [{ id, type, label, yaw, pitch, targetSceneId, infoText, targetYaw, targetPitch }] }
     let activeSceneId = null;
     let viewer = null;
     let isViewerMode = false;
+    let isStudioAuthenticated = false;
     let pickModeActive = false;
     let pickedCoords = null;
+
+    function openStudioLoginModal() {
+      const modal = document.getElementById('studio-login-modal');
+      const errEl = document.getElementById('studio-login-error');
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeStudioLoginModal() {
+      const modal = document.getElementById('studio-login-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function applyStudioAuthState(user) {
+      isStudioAuthenticated = Boolean(user);
+      const toggleBtn = document.getElementById('btn-toggle-editor');
+      const editorPanel = document.getElementById('editor-panel');
+      const authBtn = document.getElementById('btn-studio-auth');
+
+      if (isStudioAuthenticated) {
+        if (!isViewerMode && toggleBtn) toggleBtn.classList.remove('hidden');
+        if (authBtn) {
+          authBtn.textContent = 'Logout';
+          authBtn.onclick = handleStudioLogout;
+        }
+      } else {
+        if (toggleBtn) toggleBtn.classList.add('hidden');
+        if (editorPanel) editorPanel.classList.add('hidden');
+        pickModeActive = false;
+        if (authBtn) {
+          authBtn.textContent = 'Login Studio';
+          authBtn.onclick = openStudioLoginModal;
+        }
+      }
+    }
+
+    async function handleStudioLogin(event) {
+      event.preventDefault();
+      const email = document.getElementById('studio-login-email')?.value.trim() || '';
+      const password = document.getElementById('studio-login-password')?.value || '';
+      const errEl = document.getElementById('studio-login-error');
+      const submitBtn = document.getElementById('studio-login-submit');
+
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Memeriksa...';
+      }
+
+      try {
+        const { data, error } = await db.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        applyStudioAuthState(data.user);
+        closeStudioLoginModal();
+
+        const editorPanel = document.getElementById('editor-panel');
+        if (!isViewerMode && editorPanel) {
+          editorPanel.classList.remove('hidden');
+        }
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || 'Email atau password salah.';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Masuk ke Studio';
+        }
+      }
+    }
+
+    async function handleStudioLogout() {
+      await db.auth.signOut();
+      applyStudioAuthState(null);
+      location.reload();
+    }
 
     // Deteksi apakah membuka link share (?tour=ID) atau mode Editor
     window.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
       const sharedId = params.get('tour');
 
+      const { data: sessionData } = await db.auth.getSession();
+      applyStudioAuthState(sessionData?.session?.user || null);
+
+      db.auth.onAuthStateChange((_event, session) => {
+        applyStudioAuthState(session?.user || null);
+      });
+
       if (sharedId) {
         isViewerMode = true;
         document.getElementById('editor-panel').classList.add('hidden');
+        document.getElementById('btn-toggle-editor').classList.add('hidden');
         document.getElementById('btn-share-link').classList.remove('hidden');
         await loadTourFromSupabase(sharedId);
       } else {
         tourId = 'tour_' + Math.random().toString(36).substring(2, 9);
-        document.getElementById('btn-toggle-editor').classList.remove('hidden');
+        if (isStudioAuthenticated) {
+          document.getElementById('btn-toggle-editor').classList.remove('hidden');
+          document.getElementById('editor-panel').classList.remove('hidden');
+        }
         renderScenesUI();
       }
     });
 
     function toggleEditorPanel() {
+      if (!isStudioAuthenticated) {
+        openStudioLoginModal();
+        return;
+      }
       document.getElementById('editor-panel').classList.toggle('hidden');
     }
 
@@ -197,6 +338,13 @@
     async function handleUploadPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
+
+      if (!isStudioAuthenticated) {
+        alert('Silakan login sebagai pemilik studio terlebih dahulu.');
+        openStudioLoginModal();
+        event.target.value = '';
+        return;
+      }
 
       if (SUPABASE_URL.includes('GANTI_DENGAN_') || SUPABASE_KEY.includes('GANTI_DENGAN_')) {
         alert('Isi dulu SUPABASE_URL dan SUPABASE_KEY di dalam file index.html ya!');
@@ -216,7 +364,7 @@
 
       if (error) {
         statusEl.textContent = 'Gagal upload';
-        alert('Gagal mengunggah foto ke Supabase Storage: ' + error.message + '\nPastikan bucket "panoramas" sudah dibuat dan Public, serta Policy sudah diizinkan.');
+        alert('Gagal mengunggah foto ke Supabase Storage: ' + error.message + '\nPastikan bucket "Panorama" sudah ada dan policy sudah diizinkan.');
         return;
       }
 
@@ -302,12 +450,12 @@
           if (hs.type === 'scene') {
             const nextScene = scenes.find(s => s.id === hs.targetSceneId);
             if (nextScene) {
-          switchToScene(
-            nextScene.id,
-            hs.targetYaw ?? 0,
-            hs.targetPitch ?? 0
-          );
-        } else {
+              switchToScene(
+                nextScene.id,
+                hs.targetYaw ?? 0,
+                hs.targetPitch ?? 0
+              );
+            } else {
               alert('Ruangan tujuan belum dipilih atau sudah dihapus.');
             }
           } else {
@@ -326,7 +474,7 @@
 
       // Klik di panorama untuk memilih koordinat hotspot
       viewer.on('mousedown', (evt) => {
-        if (!pickModeActive || isViewerMode) return;
+        if (!pickModeActive || isViewerMode || !isStudioAuthenticated) return;
         const coords = viewer.mouseEventToCoords(evt);
         if (coords) {
           pickedCoords = { pitch: coords[0], yaw: coords[1] };
@@ -339,6 +487,7 @@
     }
 
     function togglePickMode() {
+      if (!isStudioAuthenticated) return;
       pickModeActive = !pickModeActive;
       const btn = document.getElementById('btn-pick-mode');
       btn.textContent = pickModeActive ? 'Klik titik pada foto sekarang...' : 'Klik di Foto untuk Pilih Titik';
@@ -351,6 +500,7 @@
     }
 
     function addHotspot() {
+      if (!isStudioAuthenticated) return;
       const currentScene = scenes.find(s => s.id === activeSceneId);
       if (!currentScene) return;
 
@@ -365,7 +515,7 @@
       const infoText = document.getElementById('hotspot-info').value.trim();
       const targetYaw = Number(document.getElementById('hotspot-target-yaw')?.value || 0);
       const targetPitch = Number(document.getElementById('hotspot-target-pitch')?.value || 0);
-      
+
       if (!label) {
         alert('Isi label tombol hotspot terlebih dahulu.');
         return;
@@ -397,6 +547,12 @@
     }
 
     async function saveTourToSupabase() {
+      if (!isStudioAuthenticated) {
+        alert('Silakan login sebagai pemilik studio terlebih dahulu.');
+        openStudioLoginModal();
+        return;
+      }
+
       if (scenes.length === 0) {
         alert('Upload minimal 1 foto 360° sebelum menyimpan tur.');
         return;
@@ -470,62 +626,63 @@
     function closeInfoModal() {
       document.getElementById('info-modal').classList.add('hidden');
     }
-  // Mengambil arah pandang (yaw & pitch) viewer yang sedang aktif
-function captureCurrentViewForHotspot() {
-  if (!viewer) return;
-  const yaw = typeof viewer.getYaw === 'function' ? viewer.getYaw() : 0;
-  const pitch = typeof viewer.getPitch === 'function' ? viewer.getPitch() : 0;
 
-  const yawInput = document.getElementById('hotspot-target-yaw');
-  const pitchInput = document.getElementById('hotspot-target-pitch');
-  if (yawInput) yawInput.value = Math.round(yaw);
-  if (pitchInput) pitchInput.value = Math.round(pitch);
-}
+    // Mengambil arah pandang (yaw & pitch) viewer yang sedang aktif
+    function captureCurrentViewForHotspot() {
+      if (!viewer || !isStudioAuthenticated) return;
+      const yaw = typeof viewer.getYaw === 'function' ? viewer.getYaw() : 0;
+      const pitch = typeof viewer.getPitch === 'function' ? viewer.getPitch() : 0;
 
-// Saat menyimpan hotspot baru, sertakan targetYaw dan targetPitch
-function buildHotspotData(baseHotspot) {
-  const yawInput = document.getElementById('hotspot-target-yaw');
-  const pitchInput = document.getElementById('hotspot-target-pitch');
+      const yawInput = document.getElementById('hotspot-target-yaw');
+      const pitchInput = document.getElementById('hotspot-target-pitch');
+      if (yawInput) yawInput.value = Math.round(yaw);
+      if (pitchInput) pitchInput.value = Math.round(pitch);
+    }
 
-  return {
-    ...baseHotspot,
-    targetYaw: yawInput && yawInput.value !== '' ? Number(yawInput.value) : 0,
-    targetPitch: pitchInput && pitchInput.value !== '' ? Number(pitchInput.value) : 0
-  };
-}
+    // Saat menyimpan hotspot baru, sertakan targetYaw dan targetPitch
+    function buildHotspotData(baseHotspot) {
+      const yawInput = document.getElementById('hotspot-target-yaw');
+      const pitchInput = document.getElementById('hotspot-target-pitch');
 
-// Pindah ke foto/ruangan tertentu dengan arah pandang tujuan
-function switchToScene(targetSceneId, targetYaw = 0, targetPitch = 0) {
-  const nextScene = scenes.find((s) => s.id === targetSceneId);
-  if (!nextScene) return;
+      return {
+        ...baseHotspot,
+        targetYaw: yawInput && yawInput.value !== '' ? Number(yawInput.value) : 0,
+        targetPitch: pitchInput && pitchInput.value !== '' ? Number(pitchInput.value) : 0
+      };
+    }
 
-  activeSceneId = nextScene.id;
-  renderScenesUI();
-  renderPanorama(nextScene);
+    // Pindah ke foto/ruangan tertentu dengan arah pandang tujuan
+    function switchToScene(targetSceneId, targetYaw = 0, targetPitch = 0) {
+      const nextScene = scenes.find((s) => s.id === targetSceneId);
+      if (!nextScene) return;
 
-  // Atur arah kamera setelah viewer siap / ter-render
-  setTimeout(() => {
-    if (!viewer) return;
-    if (typeof viewer.setYaw === 'function') viewer.setYaw(targetYaw);
-    if (typeof viewer.setPitch === 'function') viewer.setPitch(targetPitch);
-    if (typeof viewer.lookAt === 'function') viewer.lookAt(targetPitch, targetYaw);
-  }, 150);
-}
+      activeSceneId = nextScene.id;
+      renderScenesUI();
+      renderPanorama(nextScene);
 
-// Tombol khusus Foto Sebelumnya (-1) / Foto Berikutnya (+1)
-function goToAdjacentScene(step) {
-  if (!Array.isArray(scenes) || scenes.length === 0) return;
-  const currentIndex = scenes.findIndex((s) => s.id === activeSceneId);
-  const safeIndex = currentIndex >= 0 ? currentIndex : 0;
-  const nextIndex = (safeIndex + step + scenes.length) % scenes.length;
-  const nextScene = scenes[nextIndex];
+      // Atur arah kamera setelah viewer siap / ter-render
+      setTimeout(() => {
+        if (!viewer) return;
+        if (typeof viewer.setYaw === 'function') viewer.setYaw(targetYaw);
+        if (typeof viewer.setPitch === 'function') viewer.setPitch(targetPitch);
+        if (typeof viewer.lookAt === 'function') viewer.lookAt(targetPitch, targetYaw);
+      }, 150);
+    }
 
-  switchToScene(
-    nextScene.id,
-    nextScene.defaultYaw ?? 0,
-    nextScene.defaultPitch ?? 0
-  );
-}
+    // Tombol khusus Foto Sebelumnya (-1) / Foto Berikutnya (+1)
+    function goToAdjacentScene(step) {
+      if (!Array.isArray(scenes) || scenes.length === 0) return;
+      const currentIndex = scenes.findIndex((s) => s.id === activeSceneId);
+      const safeIndex = currentIndex >= 0 ? currentIndex : 0;
+      const nextIndex = (safeIndex + step + scenes.length) % scenes.length;
+      const nextScene = scenes[nextIndex];
+
+      switchToScene(
+        nextScene.id,
+        nextScene.defaultYaw ?? 0,
+        nextScene.defaultPitch ?? 0
+      );
+    }
   </script>
 </body>
 </html>
