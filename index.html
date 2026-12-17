@@ -302,10 +302,12 @@
           if (hs.type === 'scene') {
             const nextScene = scenes.find(s => s.id === hs.targetSceneId);
             if (nextScene) {
-              activeSceneId = nextScene.id;
-              renderScenesUI();
-              renderPanorama(nextScene);
-            } else {
+          switchToScene(
+            nextScene.id,
+            hs.targetYaw ?? 0,
+            hs.targetPitch ?? 0
+          );
+        } else {
               alert('Ruangan tujuan belum dipilih atau sudah dihapus.');
             }
           } else {
