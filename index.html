@@ -31,6 +31,38 @@
   </style>
 </head>
 <body>
+  <!-- Gerbang Login Wajib untuk Link Utama Studio (tanpa ?tour=...) -->
+  <div id="studio-gate" class="hidden fixed inset-0 z-40 bg-slate-950 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="space-y-1">
+        <span class="inline-block text-[11px] font-semibold uppercase tracking-wider text-sky-400">Akses Terbatas</span>
+        <h2 class="font-bold text-lg text-white">Login Pemilik Studio</h2>
+        <p class="text-xs text-slate-400">Halaman studio ini khusus untuk 1 akun pemilik. Link tur yang di-share tetap bisa dibuka siapa saja.</p>
+      </div>
+
+      <form id="studio-login-form" onsubmit="handleStudioLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Email Akun Pemilik</label>
+          <input id="studio-login-email" type="email" required autocomplete="email" placeholder="email-pemilik@contoh.com"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Password</label>
+          <input id="studio-login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <p id="studio-login-error" class="hidden text-xs text-rose-400"></p>
+
+        <button id="studio-login-submit" type="submit"
+          class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl transition">
+          Masuk ke Studio
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Area 360 Viewer -->
   <div id="panorama"></div>
 
@@ -48,13 +80,13 @@
       <button id="btn-share-link" onclick="copyShareLink()" class="hidden bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-xl shadow-lg transition">
         Salin Link Share
       </button>
-      <button id="btn-studio-auth" onclick="openStudioLoginModal()" class="bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg transition">
-        Login Studio
+      <button id="btn-studio-logout" onclick="handleStudioLogout()" class="hidden bg-slate-900/90 hover:bg-rose-950 text-rose-300 border border-rose-500/40 text-xs font-medium px-3.5 py-2 rounded-xl shadow-lg transition">
+        Logout
       </button>
     </div>
   </div>
 
-  <!-- Panel Editor (Tampil saat mode Editor aktif & sudah login) -->
+  <!-- Panel Editor (Tampil saat mode Editor aktif & sudah login akun pemilik) -->
   <aside id="editor-panel" class="hidden fixed bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:bottom-auto sm:top-16 z-20 sm:w-96 max-h-[78vh] overflow-y-auto bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl p-4 shadow-2xl space-y-4">
     <div>
       <label class="block text-xs text-slate-400 mb-1">Judul Virtual Tour</label>
@@ -141,37 +173,6 @@
     </div>
   </aside>
 
-  <!-- Modal Login Khusus Pemilik Studio -->
-  <div id="studio-login-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs items-center justify-center p-4" onclick="closeStudioLoginModal()">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base text-sky-300">Login Studio</h3>
-        <button type="button" onclick="closeStudioLoginModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
-      </div>
-
-      <form id="studio-login-form" onsubmit="handleStudioLogin(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs text-slate-300 mb-1">Email</label>
-          <input id="studio-login-email" type="email" required autocomplete="email" placeholder="email-anda@contoh.com"
-            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
-        </div>
-
-        <div>
-          <label class="block text-xs text-slate-300 mb-1">Password</label>
-          <input id="studio-login-password" type="password" required autocomplete="current-password" placeholder="••••••••"
-            class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-sky-400" />
-        </div>
-
-        <p id="studio-login-error" class="hidden text-xs text-rose-400"></p>
-
-        <button id="studio-login-submit" type="submit"
-          class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs py-2.5 rounded-xl transition">
-          Masuk ke Studio
-        </button>
-      </form>
-    </div>
-  </div>
-
   <!-- Modal Info Hotspot -->
   <div id="info-modal" class="hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeInfoModal()">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3" onclick="event.stopPropagation()">
@@ -185,11 +186,12 @@
 
   <script>
     // ==========================================
-    // 1. ISI KUNCI SUPABASE ANDA DI SINI
+    // 1. ISI KUNCI SUPABASE & EMAIL PEMILIK
     // ==========================================
     const SUPABASE_URL = 'https://jjyftdonvskfklkfemsm.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_YXelNfCbBjUV33NxKP2n7Q_3lxHtuk2';
     const BUCKET_NAME  = 'Panorama';
+    const OWNER_EMAIL  = 'zensadega@gmail.com'; // Ganti dengan 1 email akun milik Anda
 
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -200,51 +202,50 @@
     let activeSceneId = null;
     let viewer = null;
     let isViewerMode = false;
-    let isStudioAuthenticated = false;
+    let isOwnerAuthenticated = false;
+    let studioInitialized = false;
     let pickModeActive = false;
     let pickedCoords = null;
 
-    function openStudioLoginModal() {
-      const modal = document.getElementById('studio-login-modal');
+    function isAuthorizedOwner(user) {
+      if (!user || !user.email) return false;
+      return user.email.trim().toLowerCase() === OWNER_EMAIL.trim().toLowerCase();
+    }
+
+    function showStudioGate(errorMessage = '') {
+      const gate = document.getElementById('studio-gate');
       const errEl = document.getElementById('studio-login-error');
-      if (errEl) {
-        errEl.textContent = '';
-        errEl.classList.add('hidden');
-      }
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-    }
-
-    function closeStudioLoginModal() {
-      const modal = document.getElementById('studio-login-modal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-
-    function applyStudioAuthState(user) {
-      isStudioAuthenticated = Boolean(user);
+      const logoutBtn = document.getElementById('btn-studio-logout');
       const toggleBtn = document.getElementById('btn-toggle-editor');
       const editorPanel = document.getElementById('editor-panel');
-      const authBtn = document.getElementById('btn-studio-auth');
 
-      if (isStudioAuthenticated) {
-        if (!isViewerMode && toggleBtn) toggleBtn.classList.remove('hidden');
-        if (authBtn) {
-          authBtn.textContent = 'Logout';
-          authBtn.onclick = handleStudioLogout;
+      if (logoutBtn) logoutBtn.classList.add('hidden');
+      if (toggleBtn) toggleBtn.classList.add('hidden');
+      if (editorPanel) editorPanel.classList.add('hidden');
+      if (gate) gate.classList.remove('hidden');
+
+      if (errEl) {
+        if (errorMessage) {
+          errEl.textContent = errorMessage;
+          errEl.classList.remove('hidden');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
         }
-      } else {
-        if (toggleBtn) toggleBtn.classList.add('hidden');
-        if (editorPanel) editorPanel.classList.add('hidden');
-        pickModeActive = false;
-        if (authBtn) {
-          authBtn.textContent = 'Login Studio';
-          authBtn.onclick = openStudioLoginModal;
-        }
+      }
+    }
+
+    function hideStudioGate() {
+      const gate = document.getElementById('studio-gate');
+      const logoutBtn = document.getElementById('btn-studio-logout');
+      const toggleBtn = document.getElementById('btn-toggle-editor');
+      const editorPanel = document.getElementById('editor-panel');
+
+      if (gate) gate.classList.add('hidden');
+      if (logoutBtn) logoutBtn.classList.remove('hidden');
+      if (!isViewerMode) {
+        if (toggleBtn) toggleBtn.classList.remove('hidden');
+        if (editorPanel) editorPanel.classList.remove('hidden');
       }
     }
 
@@ -268,14 +269,18 @@
         const { data, error } = await db.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
-        applyStudioAuthState(data.user);
-        closeStudioLoginModal();
-
-        const editorPanel = document.getElementById('editor-panel');
-        if (!isViewerMode && editorPanel) {
-          editorPanel.classList.remove('hidden');
+        if (!isAuthorizedOwner(data.user)) {
+          await db.auth.signOut();
+          isOwnerAuthenticated = false;
+          showStudioGate('Akun ini bukan akun pemilik studio yang diizinkan.');
+          return;
         }
+
+        isOwnerAuthenticated = true;
+        hideStudioGate();
+        setupStudioModeOnce();
       } catch (err) {
+        isOwnerAuthenticated = false;
         if (errEl) {
           errEl.textContent = err?.message || 'Email atau password salah.';
           errEl.classList.remove('hidden');
@@ -290,41 +295,87 @@
 
     async function handleStudioLogout() {
       await db.auth.signOut();
-      applyStudioAuthState(null);
-      location.reload();
+      isOwnerAuthenticated = false;
+      studioInitialized = false;
+      if (!isViewerMode) {
+        showStudioGate();
+      } else {
+        location.reload();
+      }
     }
 
-    // Deteksi apakah membuka link share (?tour=ID) atau mode Editor
+    function setupStudioModeOnce() {
+      if (studioInitialized) return;
+      studioInitialized = true;
+      tourId = 'tour_' + Math.random().toString(36).substring(2, 9);
+      renderScenesUI();
+    }
+
+    // Deteksi apakah membuka link share (?tour=ID) atau mode Studio khusus pemilik
     window.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
       const sharedId = params.get('tour');
 
-      const { data: sessionData } = await db.auth.getSession();
-      applyStudioAuthState(sessionData?.session?.user || null);
-
-      db.auth.onAuthStateChange((_event, session) => {
-        applyStudioAuthState(session?.user || null);
-      });
-
       if (sharedId) {
+        // Link share tur: bisa diakses siapa saja tanpa login
         isViewerMode = true;
+        document.getElementById('studio-gate').classList.add('hidden');
         document.getElementById('editor-panel').classList.add('hidden');
         document.getElementById('btn-toggle-editor').classList.add('hidden');
         document.getElementById('btn-share-link').classList.remove('hidden');
-        await loadTourFromSupabase(sharedId);
-      } else {
-        tourId = 'tour_' + Math.random().toString(36).substring(2, 9);
-        if (isStudioAuthenticated) {
-          document.getElementById('btn-toggle-editor').classList.remove('hidden');
-          document.getElementById('editor-panel').classList.remove('hidden');
+
+        const { data: sessionData } = await db.auth.getSession();
+        if (isAuthorizedOwner(sessionData?.session?.user)) {
+          isOwnerAuthenticated = true;
+          document.getElementById('btn-studio-logout').classList.remove('hidden');
         }
-        renderScenesUI();
+
+        await loadTourFromSupabase(sharedId);
+        return;
       }
+
+      // Link utama tanpa ?tour=...: hanya untuk 1 akun pemilik
+      const { data: sessionData } = await db.auth.getSession();
+      const user = sessionData?.session?.user || null;
+
+      if (isAuthorizedOwner(user)) {
+        isOwnerAuthenticated = true;
+        hideStudioGate();
+        setupStudioModeOnce();
+      } else {
+        if (user) {
+          await db.auth.signOut();
+        }
+        isOwnerAuthenticated = false;
+        showStudioGate();
+      }
+
+      db.auth.onAuthStateChange(async (_event, session) => {
+        if (isViewerMode) {
+          const ok = isAuthorizedOwner(session?.user);
+          isOwnerAuthenticated = ok;
+          document.getElementById('btn-studio-logout').classList.toggle('hidden', !ok);
+          return;
+        }
+
+        const currentUser = session?.user || null;
+        if (isAuthorizedOwner(currentUser)) {
+          isOwnerAuthenticated = true;
+          hideStudioGate();
+          setupStudioModeOnce();
+        } else {
+          if (currentUser) {
+            await db.auth.signOut();
+          }
+          isOwnerAuthenticated = false;
+          showStudioGate();
+        }
+      });
     });
 
     function toggleEditorPanel() {
-      if (!isStudioAuthenticated) {
-        openStudioLoginModal();
+      if (!isOwnerAuthenticated) {
+        showStudioGate('Silakan login dengan akun pemilik studio.');
         return;
       }
       document.getElementById('editor-panel').classList.toggle('hidden');
@@ -339,9 +390,8 @@
       const file = event.target.files[0];
       if (!file) return;
 
-      if (!isStudioAuthenticated) {
-        alert('Silakan login sebagai pemilik studio terlebih dahulu.');
-        openStudioLoginModal();
+      if (!isOwnerAuthenticated) {
+        showStudioGate('Silakan login dengan akun pemilik studio.');
         event.target.value = '';
         return;
       }
@@ -474,7 +524,7 @@
 
       // Klik di panorama untuk memilih koordinat hotspot
       viewer.on('mousedown', (evt) => {
-        if (!pickModeActive || isViewerMode || !isStudioAuthenticated) return;
+        if (!pickModeActive || isViewerMode || !isOwnerAuthenticated) return;
         const coords = viewer.mouseEventToCoords(evt);
         if (coords) {
           pickedCoords = { pitch: coords[0], yaw: coords[1] };
@@ -487,7 +537,7 @@
     }
 
     function togglePickMode() {
-      if (!isStudioAuthenticated) return;
+      if (!isOwnerAuthenticated) return;
       pickModeActive = !pickModeActive;
       const btn = document.getElementById('btn-pick-mode');
       btn.textContent = pickModeActive ? 'Klik titik pada foto sekarang...' : 'Klik di Foto untuk Pilih Titik';
@@ -500,7 +550,7 @@
     }
 
     function addHotspot() {
-      if (!isStudioAuthenticated) return;
+      if (!isOwnerAuthenticated) return;
       const currentScene = scenes.find(s => s.id === activeSceneId);
       if (!currentScene) return;
 
@@ -547,9 +597,8 @@
     }
 
     async function saveTourToSupabase() {
-      if (!isStudioAuthenticated) {
-        alert('Silakan login sebagai pemilik studio terlebih dahulu.');
-        openStudioLoginModal();
+      if (!isOwnerAuthenticated) {
+        showStudioGate('Silakan login dengan akun pemilik studio.');
         return;
       }
 
@@ -629,7 +678,7 @@
 
     // Mengambil arah pandang (yaw & pitch) viewer yang sedang aktif
     function captureCurrentViewForHotspot() {
-      if (!viewer || !isStudioAuthenticated) return;
+      if (!viewer || !isOwnerAuthenticated) return;
       const yaw = typeof viewer.getYaw === 'function' ? viewer.getYaw() : 0;
       const pitch = typeof viewer.getPitch === 'function' ? viewer.getPitch() : 0;
 
